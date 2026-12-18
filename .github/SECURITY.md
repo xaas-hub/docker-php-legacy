@@ -39,9 +39,8 @@ Include the following information:
 A vulnerability that also affects a supported PHP branch goes to the
 [PHP security team](https://www.php.net/manual/en/security.php). For the
 end-of-life branches, report problems with the backports to
-[remicollet/php-src-security](https://github.com/remicollet/php-src-security)
-or [Anton-Barinov/php2shell-patches](https://github.com/Anton-Barinov/php2shell-patches),
-and those of the build here to us.
+[remicollet/php-src-security](https://github.com/remicollet/php-src-security),
+and those of the build here or of the files in `patches/` to us.
 
 ### What to Expect
 

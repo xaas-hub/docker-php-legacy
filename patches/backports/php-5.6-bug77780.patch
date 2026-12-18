@@ -1,0 +1,86 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: docker-php-legacy <dev@frugan.it>
+Date: Thu, 17 Dec 2026 22:30:41 +0100
+Subject: [PATCH] Fix bug #77780: free the request state when SAPI deactivation
+ bails out
+
+Backport of php-src 3503b1daa265777588b3219b82219a0056675ca0,
+not reviewed by the PHP Group.
+Without it GHSA-626f-5vcj-8h2p stays open in FPM: a client that closes the
+connection makes sapi_module.deactivate() bail out, which skips the removal
+of its uploaded files. Same change, with TSRMLS.
+---
+ main/SAPI.c | 12 +++++++++++-
+ main/SAPI.h |  2 ++
+ main/main.c |  6 ++++--
+ 3 files changed, 17 insertions(+), 3 deletions(-)
+
+diff --git a/main/SAPI.c b/main/SAPI.c
+index 9ccde5f9..3d950720 100644
+--- a/main/SAPI.c
++++ b/main/SAPI.c
+@@ -510,7 +510,7 @@ static void sapi_send_headers_free(TSRMLS_D)
+ 	}
+ }
+ 
+-SAPI_API void sapi_deactivate(TSRMLS_D)
++SAPI_API void sapi_deactivate_module(TSRMLS_D)
+ {
+ 	zend_llist_destroy(&SG(sapi_headers).headers);
+ 	if (SG(request_info).request_body) {
+@@ -550,6 +550,10 @@ SAPI_API void sapi_deactivate(TSRMLS_D)
+ 	if (sapi_module.deactivate) {
+ 		sapi_module.deactivate(TSRMLS_C);
+ 	}
++}
++
++SAPI_API void sapi_deactivate_destroy(TSRMLS_D)
++{
+ 	if (SG(rfc1867_uploaded_files)) {
+ 		destroy_uploaded_files_hash(TSRMLS_C);
+ 	}
+@@ -569,6 +573,12 @@ SAPI_API void sapi_deactivate(TSRMLS_D)
+ 	SG(global_request_time) = 0;
+ }
+ 
++SAPI_API void sapi_deactivate(TSRMLS_D)
++{
++	sapi_deactivate_module(TSRMLS_C);
++	sapi_deactivate_destroy(TSRMLS_C);
++}
++
+ 
+ SAPI_API void sapi_initialize_empty_request(TSRMLS_D)
+ {
+diff --git a/main/SAPI.h b/main/SAPI.h
+index 25ebaa6d..87613acc 100644
+--- a/main/SAPI.h
++++ b/main/SAPI.h
+@@ -151,6 +151,8 @@ extern SAPI_API sapi_globals_struct sapi_globals;
+ SAPI_API void sapi_startup(sapi_module_struct *sf);
+ SAPI_API void sapi_shutdown(void);
+ SAPI_API void sapi_activate(TSRMLS_D);
++SAPI_API void sapi_deactivate_module(TSRMLS_D);
++SAPI_API void sapi_deactivate_destroy(TSRMLS_D);
+ SAPI_API void sapi_deactivate(TSRMLS_D);
+ SAPI_API void sapi_initialize_empty_request(TSRMLS_D);
+ END_EXTERN_C()
+diff --git a/main/main.c b/main/main.c
+index 589b5f5a..7238aedc 100644
+--- a/main/main.c
++++ b/main/main.c
+@@ -1898,10 +1898,12 @@ void php_request_shutdown(void *dummy)
+ 		zend_post_deactivate_modules(TSRMLS_C);
+ 	} zend_end_try();
+ 
+-	/* 9. SAPI related shutdown (free stuff) */
++	/* 9. SAPI related shutdown */
+ 	zend_try {
+-		sapi_deactivate(TSRMLS_C);
++		sapi_deactivate_module(TSRMLS_C);
+ 	} zend_end_try();
++	/* free SAPI stuff */
++	sapi_deactivate_destroy(TSRMLS_C);
+ 
+ 	/* 9.5 free virtual CWD memory */
+ 	virtual_cwd_deactivate(TSRMLS_C);

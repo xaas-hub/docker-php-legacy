@@ -3,24 +3,24 @@
     "source": {
       "repository": "https://github.com/remicollet/php-src-security.git",
       "branch": "PHP-5.6-security-backports-openssl11",
-      "commit": "5c2cc46b45cf286666671df14edf25fc23676cd8"
+      "commit": "4b327540305e4468802e752ed55db708277d9891"
     },
-    "patch": "php-5.6-enhanced-remicollet.patch",
+    "patch": null,
     "compat": [
       "php-src-d6d4f2a-aarch64-multiply.patch"
     ],
     "backports": [
-      "php-5.6-ghsa-3mg3-cr28-46gc.patch",
-      "php-5.6-ghsa-4646-p932-gw34.patch",
-      "php-5.6-ghsa-5j3f-64r7-f564.patch",
-      "php-5.6-ghsa-658j-r8rw-q6mx.patch",
-      "php-5.6-ghsa-68fq-fh7h-f8gr.patch",
-      "php-5.6-ghsa-f6gg-rchx-xw8j.patch",
-      "php-5.6-ghsa-fm2m-fjf5-v3cp.patch",
-      "php-5.6-ghsa-gr4f-wgx5-jpfv.patch",
-      "php-5.6-ghsa-jm4m-qfqx-967m.patch",
-      "php-5.6-ghsa-q23r-hr55-xmpg.patch",
-      "php-5.6-ghsa-qc49-hpvq-g2w6.patch"
+      "php-5.6-ghsa-2pc2-jj6q-5rph.patch",
+      "php-5.6-ghsa-588p-2r25-9crr.patch",
+      "php-5.6-bug77780.patch",
+      "php-5.6-ghsa-626f-5vcj-8h2p.patch",
+      "php-5.6-ghsa-846w-7xwm-8x7c.patch",
+      "php-5.6-ghsa-8mvj-9vcm-2r68.patch",
+      "php-5.6-ghsa-8w5p-3fr7-83xp.patch",
+      "php-5.6-ghsa-jh9v-8282-q3w8.patch",
+      "php-5.6-ghsa-m3cq-rxj5-32q9.patch",
+      "php-5.6-ghsa-2j6r-mvv5-p6pf.patch",
+      "php-5.6-ghsa-q8fm-p8fx-h6r6.patch"
     ],
     "openssl": "1.1"
   },
@@ -28,7 +28,7 @@
     "source": {
       "repository": "https://github.com/remicollet/php-src-security.git",
       "branch": "PHP-7.0-security-backports",
-      "commit": "445f1a2f443ef90457d3abda57ef0a3eba54c8a5"
+      "commit": "60443f48b4439c065914b7ddde676b3278d90dba"
     },
     "patch": null,
     "openssl": "1.1"
@@ -37,7 +37,7 @@
     "source": {
       "repository": "https://github.com/remicollet/php-src-security.git",
       "branch": "PHP-7.1-security-backports",
-      "commit": "2b199b7e3abb70d58494448c9b9908a96adc562e"
+      "commit": "84fa18551d7b361de240483ae2cb2aa4b8202dd3"
     },
     "patch": null,
     "openssl": "1.1"
@@ -46,7 +46,7 @@
     "source": {
       "repository": "https://github.com/remicollet/php-src-security.git",
       "branch": "PHP-7.2-Security-backports",
-      "commit": "e845325cd92cae71a81cfa950fa7a5e3ad96c8aa"
+      "commit": "021fb3df83648c6fbc80625acd7f5d0ca7578907"
     },
     "patch": null,
     "openssl": "1.1"
@@ -55,7 +55,7 @@
     "source": {
       "repository": "https://github.com/remicollet/php-src-security.git",
       "branch": "PHP-7.3-security-backports",
-      "commit": "399a749a5cb03610ddd1751150ac767b163e6368"
+      "commit": "a2c79254a56dbb3447114fa83557b077f6c0e895"
     },
     "patch": null,
     "openssl": "1.1"
@@ -64,7 +64,7 @@
     "source": {
       "repository": "https://github.com/remicollet/php-src-security.git",
       "branch": "PHP-7.4-security-backports",
-      "commit": "34a45b97de556bf436ed41b9ae2e10004973b339"
+      "commit": "acc72f72a44ad321bab38f37d4bd80c369db1b08"
     },
     "patch": null,
     "openssl": "1.1"
@@ -73,7 +73,7 @@
     "source": {
       "repository": "https://github.com/remicollet/php-src-security.git",
       "branch": "PHP-8.0-security-backports",
-      "commit": "7171342a9f14026653a34e1cf6029ca46217ee19"
+      "commit": "69b2bd4c6ce5f7844830919e32efc21a64e45a3f"
     },
     "patch": null,
     "openssl": "1.1"
@@ -82,7 +82,7 @@
     "source": {
       "repository": "https://github.com/remicollet/php-src-security.git",
       "branch": "PHP-8.1-security-backports",
-      "commit": "64a35bc319e15ab6a2670637bb125586d08537c1"
+      "commit": "5b619c2412b32895b7c96345181627235c63e5e5"
     },
     "patch": null,
     "openssl": "system"

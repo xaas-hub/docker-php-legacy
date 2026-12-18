@@ -16,7 +16,7 @@ for these branches.
   php-src commits listed under `compat`, which `patches/compat/` holds as
   `git format-patch` output, and the files listed under `backports`.
 - **A backport is an existing fix carried to an older branch.** The files in
-  `patches/backports/` port to a branch Remi Collet's tree no longer updates
+  `patches/backports/` port to a branch Remi Collet's tree has not caught up on
   (5.6) a fix that is in his tree for a newer branch, adapted only where the
   code differs: one `git format-patch` file per advisory, without the tests,
   whose message names the commit it comes from and what was adapted. A fix
