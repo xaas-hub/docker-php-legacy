@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: docker-php-legacy <dev@frugan.it>
+Date: Thu, 17 Dec 2026 22:30:40 +0100
+Subject: [PATCH] Fix GHSA-588p-2r25-9crr: Heap over-reads in mysqlnd packet
+ parsers
+
+Backport of Remi Collet's 95cf7e910a29cbe18181cbe065850d668b887b8f
+on PHP-7.0-security-backports, not reviewed by the PHP Group.
+The greeting parser also gets the bound the 7.0 tree has from its
+GHSA-r6x9-5r99-36j7 fix, which the 5.6 port of that fix left out. The
+field parser of 5.6 already checks the 13 bytes.
+---
+ ext/mysqlnd/mysqlnd_alloc.c        | 4 +++-
+ ext/mysqlnd/mysqlnd_wireprotocol.c | 1 +
+ 2 files changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/ext/mysqlnd/mysqlnd_alloc.c b/ext/mysqlnd/mysqlnd_alloc.c
+index 396add50..4c7deb4f 100644
+--- a/ext/mysqlnd/mysqlnd_alloc.c
++++ b/ext/mysqlnd/mysqlnd_alloc.c
+@@ -562,8 +562,10 @@ char * _mysqlnd_pestrndup(const char * const ptr, size_t length, zend_bool persi
+ 		size_t l = length;
+ 		char * p = (char *) ptr;
+ 		char * dest = (char *) FAKE_PTR(ret);
+-		while (*p && l--) {
++		/* Check the length first: ptr[length] can be past the end of the source */
++		while (l && *p) {
+ 			*dest++ = *p++;
++			l--;
+ 		}
+ 		*dest = '\0';
+ 	}
+diff --git a/ext/mysqlnd/mysqlnd_wireprotocol.c b/ext/mysqlnd/mysqlnd_wireprotocol.c
+index 788cb14f..6317b53d 100644
+--- a/ext/mysqlnd/mysqlnd_wireprotocol.c
++++ b/ext/mysqlnd/mysqlnd_wireprotocol.c
+@@ -435,6 +435,7 @@ php_mysqlnd_greet_read(void * _packet, MYSQLND_CONN_DATA * conn TSRMLS_DC)
+ 
+ 	if ((size_t) (p - buf) < packet->header.size) {
+ 		/* auth_plugin_data is split into two parts */
++		BAIL_IF_NOT_ENOUGH_DATA_EX(SCRAMBLE_LENGTH - SCRAMBLE_LENGTH_323 + 1);
+ 		memcpy(packet->auth_plugin_data + SCRAMBLE_LENGTH_323, p, SCRAMBLE_LENGTH - SCRAMBLE_LENGTH_323);
+ 		p+= SCRAMBLE_LENGTH - SCRAMBLE_LENGTH_323;
+ 		p++; /* 0x0 at the end of the scramble and thus last byte in the packet in 5.1 and previous */

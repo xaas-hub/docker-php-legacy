@@ -1,0 +1,181 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: docker-php-legacy <dev@frugan.it>
+Date: Thu, 17 Dec 2026 22:30:42 +0100
+Subject: [PATCH] Fix GHSA-2j6r-mvv5-p6pf: unbounded recursion in ext/soap
+ schema group and attributeGroup fix-up
+
+Backport of Remi Collet's 610b335f1f414c2f17386d20d1e10c1725a646f7
+on PHP-7.0-security-backports, not reviewed by the PHP Group.
+Includes 6945d64f705b35fe17b750f868d5a52bad2c439f,
+which rejects self-referential groups. Adapted to the hash table API of 5.6.
+Applies on top of the GHSA-m3cq-rxj5-32q9 backport.
+---
+ ext/soap/php_schema.c | 55 +++++++++++++++++++++++++++++++++++++++----
+ ext/soap/php_sdl.h    |  2 ++
+ 2 files changed, 53 insertions(+), 4 deletions(-)
+
+diff --git a/ext/soap/php_schema.c b/ext/soap/php_schema.c
+index 83d522f5..d80bc9f8 100644
+--- a/ext/soap/php_schema.c
++++ b/ext/soap/php_schema.c
+@@ -2132,15 +2132,37 @@ static void schema_attribute_fixup(sdlCtx *ctx, sdlAttributePtr attr)
+ 	}
+ }
+ 
++static void schema_check_depth(unsigned int depth)
++{
++	if (depth > SOAP_MAX_XML_DEPTH) {
++		soap_error0(E_ERROR, "Parsing Schema: nesting level too deep");
++	}
++}
++
++static unsigned int schema_type_depth(sdlCtx *ctx, sdlTypePtr type)
++{
++	unsigned int *depth;
++
++	if (zend_hash_index_find(&ctx->typeDepths, (ulong)type, (void**)&depth) == SUCCESS) {
++		return *depth;
++	}
++	return 0;
++}
++
+ static void schema_attributegroup_fixup(sdlCtx *ctx, sdlAttributePtr attr, HashTable *ht)
+ {
+ 	sdlTypePtr *tmp;
+ 	sdlAttributePtr *tmp_attr;
+ 
++	schema_check_depth(++ctx->fixupDepth);
+ 	if (attr->ref != NULL) {
+ 		if (ctx->attributeGroups != NULL) {
+ 			tmp = (sdlTypePtr*)schema_find_by_ref(ctx->attributeGroups, attr->ref);
+ 			if (tmp) {
++				if (zend_hash_index_exists(&ctx->fixupInProgress, (ulong)*tmp)) {
++					soap_error1(E_ERROR, "Parsing Schema: recursive attributeGroup 'ref' attribute '%s'", attr->ref);
++				}
++				zend_hash_index_update(&ctx->fixupInProgress, (ulong)*tmp, tmp, sizeof(sdlTypePtr), NULL);
+ 				if ((*tmp)->attributes) {
+ 					zend_hash_internal_pointer_reset((*tmp)->attributes);
+ 					while (zend_hash_get_current_data((*tmp)->attributes,(void**)&tmp_attr) == SUCCESS) {
+@@ -2178,20 +2200,28 @@ static void schema_attributegroup_fixup(sdlCtx *ctx, sdlAttributePtr attr, HashT
+ 						}
+ 					}
+ 				}
++				zend_hash_index_del(&ctx->fixupInProgress, (ulong)*tmp);
+ 			}
+ 		}
+ 		efree(attr->ref);
+ 		attr->ref = NULL;
+ 	}
++	ctx->fixupDepth--;
+ }
+ 
+-static void schema_content_model_fixup(sdlCtx *ctx, sdlContentModelPtr model)
++static unsigned int schema_content_model_fixup(sdlCtx *ctx, sdlContentModelPtr model)
+ {
++	unsigned int depth = 0;
++
++	schema_check_depth(++ctx->fixupDepth);
+ 	switch (model->kind) {
+ 		case XSD_CONTENT_GROUP_REF: {
+ 			sdlTypePtr *tmp;
+ 
+ 			if (ctx->sdl->groups && zend_hash_find(ctx->sdl->groups, model->u.group_ref, strlen(model->u.group_ref)+1, (void**)&tmp) == SUCCESS) {
++				if (zend_hash_index_exists(&ctx->fixupInProgress, (ulong)*tmp)) {
++					soap_error1(E_ERROR, "Parsing Schema: recursive group 'ref' attribute '%s'", model->u.group_ref);
++				}
+ 				schema_type_fixup(ctx,*tmp);
+ 				efree(model->u.group_ref);
+ 				model->kind = XSD_CONTENT_GROUP;
+@@ -2199,8 +2229,11 @@ static void schema_content_model_fixup(sdlCtx *ctx, sdlContentModelPtr model)
+ 			} else {
+ 				soap_error1(E_ERROR, "Parsing Schema: unresolved group 'ref' attribute '%s'", model->u.group_ref);
+ 			}
+-			break;
+ 		}
++		/* fallthrough */
++		case XSD_CONTENT_GROUP:
++			depth = schema_type_depth(ctx, model->u.group);
++			break;
+ 		case XSD_CONTENT_CHOICE: {
+ 			if (model->max_occurs != 1) {
+ 				HashPosition pos;
+@@ -2224,7 +2257,9 @@ static void schema_content_model_fixup(sdlCtx *ctx, sdlContentModelPtr model)
+ 
+ 			zend_hash_internal_pointer_reset(model->u.content);
+ 			while (zend_hash_get_current_data(model->u.content, (void**)&tmp) == SUCCESS) {
+-				schema_content_model_fixup(ctx, *tmp);
++				unsigned int tmp_depth = schema_content_model_fixup(ctx, *tmp);
++
++				depth = MAX(depth, tmp_depth);
+ 				zend_hash_move_forward(model->u.content);
+ 			}
+ 			break;
+@@ -2232,6 +2267,9 @@ static void schema_content_model_fixup(sdlCtx *ctx, sdlContentModelPtr model)
+ 		default:
+ 			break;
+ 	}
++	ctx->fixupDepth--;
++	schema_check_depth(++depth);
++	return depth;
+ }
+ 
+ static void schema_type_fixup(sdlCtx *ctx, sdlTypePtr type)
+@@ -2239,6 +2277,9 @@ static void schema_type_fixup(sdlCtx *ctx, sdlTypePtr type)
+ 	sdlTypePtr *tmp;
+ 	sdlAttributePtr *attr;
+ 
++	schema_check_depth(++ctx->fixupDepth);
++	zend_hash_index_update(&ctx->fixupInProgress, (ulong)type, &type, sizeof(sdlTypePtr), NULL);
++
+ 	if (type->ref != NULL) {
+ 		if (ctx->sdl->elements != NULL) {
+ 			tmp = (sdlTypePtr*)schema_find_by_ref(ctx->sdl->elements, type->ref);
+@@ -2272,7 +2313,9 @@ static void schema_type_fixup(sdlCtx *ctx, sdlTypePtr type)
+ 		}
+ 	}
+ 	if (type->model) {
+-		schema_content_model_fixup(ctx, type->model);
++		unsigned int depth = schema_content_model_fixup(ctx, type->model);
++
++		zend_hash_index_update(&ctx->typeDepths, (ulong)type, &depth, sizeof(unsigned int), NULL);
+ 	}
+ 	if (type->attributes) {
+ 		zend_hash_internal_pointer_reset(type->attributes);
+@@ -2289,6 +2332,8 @@ static void schema_type_fixup(sdlCtx *ctx, sdlTypePtr type)
+ 			}
+ 		}
+ 	}
++	zend_hash_index_del(&ctx->fixupInProgress, (ulong)type);
++	ctx->fixupDepth--;
+ }
+ 
+ void schema_pass2(sdlCtx *ctx)
+@@ -2298,6 +2343,7 @@ void schema_pass2(sdlCtx *ctx)
+ 	sdlTypePtr *type;
+ 
+ 	zend_hash_init(&ctx->fixupInProgress, 0, NULL, NULL, 0);
++	zend_hash_init(&ctx->typeDepths, 0, NULL, NULL, 0);
+ 
+ 	if (ctx->attributes) {
+ 		zend_hash_internal_pointer_reset(ctx->attributes);
+@@ -2344,6 +2390,7 @@ void schema_pass2(sdlCtx *ctx)
+ 	}
+ 
+ 	zend_hash_destroy(&ctx->fixupInProgress);
++	zend_hash_destroy(&ctx->typeDepths);
+ }
+ 
+ void delete_model(void *handle)
+diff --git a/ext/soap/php_sdl.h b/ext/soap/php_sdl.h
+index 83e7ce91..142d11c8 100644
+--- a/ext/soap/php_sdl.h
++++ b/ext/soap/php_sdl.h
+@@ -77,6 +77,8 @@ typedef struct sdlCtx {
+ 	HashTable *attributes;       /* array of sdlAttributePtr */
+ 	HashTable *attributeGroups;  /* array of sdlTypesPtr */
+ 	HashTable  fixupInProgress;
++	HashTable  typeDepths;       /* model depth by sdlTypePtr, a resolved group is not walked again */
++	unsigned int fixupDepth;
+ 	php_stream_context *context;
+ 	zval               *old_header;
+ } sdlCtx;

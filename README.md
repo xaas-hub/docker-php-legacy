@@ -37,32 +37,31 @@ on Debian bookworm. The source of each branch is pinned by commit in
 | 7.2 | Remi Collet's security tree               | official, in the tree                           | disabled        | 1.1.1w  |
 | 7.1 | Remi Collet's security tree               | official, in the tree                           | disabled        | 1.1.1w  |
 | 7.0 | Remi Collet's security tree               | official, in the tree                           | disabled        | 1.1.1w  |
-| 5.6 | Remi Collet's security tree (OpenSSL 1.1) | community patch (`enhanced-remicollet`)         | works           | 1.1.1w  |
+| 5.6 | Remi Collet's security tree (OpenSSL 1.1) | official, in the tree                           | disabled        | 1.1.1w  |
 
 - **[remicollet/php-src-security](https://github.com/remicollet/php-src-security)**:
   the branches Remi Collet maintains for his RPM repository, with the security
-  fixes of the supported branches backported to the end-of-life ones. For
-  7.0 to 8.1 it already contains the php2shell fix by Arnaud Le Blanc,
-  the one of php-src's `PHP-*-CVE-2026-109618-109619` branches, adapted to the
-  tree: those branches lack every other fix since the branch went end of
-  life.
-- **[Anton-Barinov/php2shell-patches](https://github.com/Anton-Barinov/php2shell-patches)**:
-  community backports of the fix, for the branches that have no official one.
-  [`patches/`](patches) holds verbatim copies, as of commit `e57e652`. They are
-  not reviewed by the PHP Group. Its patches for Remi's 7.0 to 8.1 trees are
-  not used: they bring back the session upload progress that the official
-  fix turns off, and CVE-2026-115560 wants it off anyway.
+  fixes of the supported branches backported to the end-of-life ones. It
+  already contains the php2shell fix by Arnaud Le Blanc, the one of php-src's
+  `PHP-*-CVE-2026-109618-109619` branches, adapted to the tree: those branches
+  lack every other fix since the branch went end of life. 7.0 to 8.1 carry the
+  fixes of PHP 8.2.37, 5.6 those up to 8.2.36.
 - **php-src commits a branch never received**, in
   [`patches/compat/`](patches/compat), only where today's compilers need them:
   5.6 gets the arm64 fix of `ZEND_SIGNED_MULTIPLY_LONG` that 7.0 got in 2016.
 - **Our backports to 5.6**, in [`patches/backports/`](patches/backports):
-  Remi Collet's tree no longer updates 5.6, so the fixes he backported to
-  7.0 are ported here, adapted only where the 5.6 code differs, one file per
+  Remi Collet's tree has the fixes of PHP 8.2.37 for 7.0 but not for 5.6, so
+  they are ported here, adapted only where the 5.6 code differs, one file per
   advisory naming the commit it comes from. They are reviewed neither by the
-  PHP Group nor by Remi Collet. They cover the fixes of PHP 8.2.36, except
-  GHSA-mmf9-xm3v-hg2x, which does not apply: 5.6 does not unfold HTTP
-  response headers. The fixes of 8.2.33 and 8.2.34, which Remi backported
-  to 7.0 but not to 5.6, are not ported yet.
+  PHP Group nor by Remi Collet. Left out are GHSA-6mvj-rw88-vq2q and
+  GHSA-q3c8-9r63-7m6r, in the Apache module, which is not built here, and
+  GHSA-2cjx-4p9f-p5vq and GHSA-72xx-jh52-448m, in code 5.6 does not have. One
+  more file carries php-src's fix of bug #77780, without which
+  GHSA-626f-5vcj-8h2p stays open when a client closes the connection.
+  Four older fixes of the 7.0 tree are missing from both the 5.6 one and
+  these files: GHSA-52jp-hrpf-2jff, GHSA-pcmh-g36c-qc44,
+  GHSA-wg4p-4hqh-c3g9 and GHSA-m8rr-4c36-8gq4. GHSA-mmf9-xm3v-hg2x does not
+  apply: 5.6 does not unfold HTTP response headers.
 - **OpenSSL 1.1.1w**: ext/openssl only builds against OpenSSL 3 from PHP 8.1,
   so the older branches link an OpenSSL 1.1.1w built here, which no longer
   gets public fixes either. The rest of the system (curl, libpq) uses Debian's
@@ -70,16 +69,14 @@ on Debian bookworm. The source of each branch is pinned by commit in
 
 ### What the fix changes
 
-All variants of the fix make PHP stop the process when it runs out of memory,
-instead of unwinding the request:
+The fix makes PHP stop the process when it runs out of memory, instead of
+unwinding the request:
 
 - a request over `memory_limit` ends with the fatal error on stderr and the
   FPM worker exits: no shutdown functions, no destructors, no error page from
   the application. The web server answers 502, and FPM starts a new worker.
-- on 7.0 to 8.1 the official fix turns the session upload progress off
-  (`session.upload_progress.enabled` has no effect); on 5.6 the community
-  patch fixes it and keeps it working, but the image turns it off by
-  default against CVE-2026-115560, which no patch fixes yet.
+- the session upload progress is off: `session.upload_progress.enabled` has no
+  effect.
 
 Raise `memory_limit` where a site used to hit it.
 
@@ -107,8 +104,7 @@ from 7.2 on; 2.x before, where `XDEBUG_MODE` has no effect.
 
 `php.ini` is `php.ini-production`, with `expose_php = Off` and
 `session.upload_progress.enabled = Off` (a mitigation PHP recommends for
-CVE-2026-115560 and CVE-2026-109619; `PHP_INI_SESSION__UPLOAD_PROGRESS__ENABLED=1`
-turns it back on before 7.2).
+CVE-2026-115560 and CVE-2026-109619).
 
 ## Available tags
 
