@@ -298,10 +298,16 @@ FROM base AS fpm-base
 # The runtime pool file is included last, after zz-docker.conf. A missing match
 # is only a warning for FPM. Unlike docker-php, the ping requests stay in the
 # access log: access.suppress_path arrived in FPM 8.2.
+#
+# The status page, read by docker-php-check, answers on the pool's own address
+# like the ping page: pm.status_listen, from 8.0 on, would not take it off
+# there. Hence a path that web server configurations do not forward out of
+# habit, as they do with /status.
 RUN printf '\ninclude=/run/docker-php/fpm.d/*.conf\n' >>"${PHP_INI_DIR%/php}/php-fpm.conf" \
     && printf '%s\n' \
         '[www]' \
         'ping.path = /ping' \
+        'pm.status_path = /docker-php-status' \
         >"${PHP_INI_DIR%/php}/php-fpm.d/zzz-docker-php.conf"
 
 # https://github.com/php/php-src/blob/17baa87faddc2550def3ae7314236826bc1b1398/sapi/fpm/php-fpm.8.in#L163

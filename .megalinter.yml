@@ -25,6 +25,7 @@ ENABLE_LINTERS:
 # The scripts under rootfs/usr/local/bin and build/compat have no extension, so
 # the .sh matching of the BASH descriptor misses them.
 BASH_SHELLCHECK_FILE_NAMES_REGEX:
+  - "docker-php-check"
   - "docker-php-init"
   - "docker-php-locales"
   - "php-fpm-healthcheck"

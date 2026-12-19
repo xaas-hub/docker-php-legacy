@@ -367,6 +367,48 @@ FastCGI, at the address in `FPM_POOL_LISTEN` (9000 by default). Unlike
 frugan/php, the ping requests show up in the access log: FPM has no setting to
 leave them out before 8.2.
 
+### Sizing check
+
+`docker-php-check` measures a running fpm container and suggests values for
+what sizes it: OPcache, `pm.max_children`, `memory_limit`, APCu, the realpath
+cache and the memory limit of the container. It also lists the PHP version,
+the loaded extensions and the WordPress installations it finds. It is the
+same command as in frugan/php, with the same output.
+
+```bash
+docker exec <container> docker-php-check [--json] [directory...]
+```
+
+The directories, `/var/www/html` by default, are where PHP files are counted
+for `opcache.max_accelerated_files` and WordPress is looked for. `--json` is
+for monitoring jobs: every suggestion names the directive and its `PHP_INI_*`
+or `FPM_POOL_*` variable.
+
+| Exit status |                                                       |
+| ----------- | ----------------------------------------------------- |
+| `0`         | nothing to change                                     |
+| `1`         | a warning, or a value to raise                        |
+| `2`         | the check could not run                               |
+
+Values that could go down are reported without changing the exit status: a
+restart is not worth it.
+
+The measurements run inside an FPM worker, where OPcache and APCu live, and
+cover the time since the container started: run the check once the site has
+served real traffic for a while, and take the suggestions as hints.
+
+- `pm.max_children` and `memory_limit` come from the FPM status page, which
+  the image serves at `/docker-php-status` on the pool's address, as it does
+  the ping page. Make sure no virtual host forwards that path to FPM, or turn
+  the page off with `FPM_POOL_PM__STATUS_PATH=`. Like the ping requests, the
+  status requests show up in the access log.
+- `memory_limit` is compared with the peak memory of the last request of each
+  worker, a sample. A value set in a site's `.user.ini` is not seen.
+- The container memory comes from its cgroup and has no variable in the
+  image: set it in the orchestrator.
+- A pool with `open_basedir` has to allow `/usr/local/lib/docker-php`, and
+  `/proc` and `/sys/fs/cgroup` for the worker and container figures.
+
 ## Building
 
 ```bash

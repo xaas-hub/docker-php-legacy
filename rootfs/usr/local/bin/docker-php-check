@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+#
+# Sizing check of a running fpm container: OPcache, FPM pool, APCu, realpath
+# cache and container memory, with suggested values for the PHP_INI_* and
+# FPM_POOL_* variables. Meaningful once the site has served real traffic for a
+# while, e.g. run daily by a monitoring job:
+#
+#   docker exec <container> docker-php-check [--json] [directory...]
+#
+# The directories (default /var/www/html) are where PHP files are counted and
+# WordPress installations are looked for.
+#
+# The measuring runs in an FPM worker, sent over FastCGI like the healthcheck:
+# OPcache, APCu and the realpath cache live there, and the CLI would only see
+# its own, empty copies. The status page and the pool settings are read here
+# and handed over. Run it as root, the default of docker exec, or as the user
+# of a rootless container.
+#
+# Exit status: 0 nothing to change, 1 a warning or a value to raise, 2 the
+# check could not run.
+
+set -euo pipefail
+
+readonly CHECK_SCRIPT=/usr/local/lib/docker-php/check.php
+
+usage() {
+	echo "usage: docker-php-check [--json] [directory...]"
+}
+
+fail() {
+	echo "docker-php-check: $*" >&2
+	exit 2
+}
+
+format=text
+roots=()
+for arg in "$@"; do
+	case "$arg" in
+	--json) format=json ;;
+	-h | --help) usage && exit 0 ;;
+	-*) usage >&2 && fail "unknown option ${arg}" ;;
+	*:*) fail "directories may not contain a colon: ${arg}" ;;
+	*) roots+=("$arg") ;;
+	esac
+done
+if [ "${#roots[@]}" -eq 0 ]; then
+	roots=(/var/www/html)
+fi
+
+command -v php-fpm >/dev/null || fail "PHP-FPM not found: run it in an fpm container"
+
+# Same rules as php-fpm-healthcheck.
+fastcgi_address() {
+	case "$1" in
+	/*) echo "$1" ;;
+	*:*) echo "127.0.0.1:${1##*:}" ;;
+	*) echo "127.0.0.1:${1}" ;;
+	esac
+}
+
+# cgi-fcgi forwards its whole environment as FastCGI params: the container
+# variables would mix with the request ones, and with a large environment FPM
+# closes the connection without an answer.
+fastcgi() {
+	local address="$1"
+	shift
+	env -i PATH=/usr/local/bin:/usr/bin:/bin REQUEST_METHOD=GET "$@" cgi-fcgi -bind -connect "$address"
+}
+
+# Everything after the first empty line, CRLF or LF.
+body() {
+	sed '1,/^\r\{0,1\}$/d' "$1"
+}
+
+# The effective settings of the www pool, mounted files included.
+# shellcheck disable=SC2016 # awk program
+pool_setting() {
+	awk -v key="$1" '
+		/NOTICE: \[/ { in_www = /NOTICE: \[www\]/; next }
+		in_www && $0 ~ "NOTICE: \t" key " = " { sub(".*\t" key " = ", ""); print; exit }
+	' <<<"$pool_config"
+}
+
+pool_config="$(php-fpm -tt 2>&1)" || fail "php-fpm -tt failed: ${pool_config}"
+listen="$(pool_setting listen)"
+status_path="$(pool_setting pm.status_path)"
+status_listen="$(pool_setting pm.status_listen)"
+address="$(fastcgi_address "${listen:-9000}")"
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+# The worker runs as www-data and reads the files written here.
+chmod 0755 "$tmp"
+
+status_file=
+case "$status_path" in
+'' | undefined) ;;
+*)
+	status_address="$address"
+	case "$status_listen" in
+	'' | undefined) ;;
+	*) status_address="$(fastcgi_address "$status_listen")" ;;
+	esac
+	if fastcgi "$status_address" SCRIPT_NAME="$status_path" SCRIPT_FILENAME="$status_path" \
+		QUERY_STRING='json&full' >"${tmp}/status.http" 2>/dev/null; then
+		body "${tmp}/status.http" >"${tmp}/status.json"
+		status_file="${tmp}/status.json"
+	fi
+	;;
+esac
+
+fastcgi "$address" SCRIPT_FILENAME="$CHECK_SCRIPT" \
+	CHECK_FORMAT="$format" \
+	CHECK_ROOTS="$(
+		IFS=:
+		echo "${roots[*]}"
+	)" \
+	CHECK_STATUS_FILE="$status_file" \
+	CHECK_PM="$(pool_setting pm)" \
+	CHECK_PM_MAX_CHILDREN="$(pool_setting pm.max_children)" \
+	>"${tmp}/check.http" 2>"${tmp}/check.err" ||
+	fail "PHP-FPM did not answer at ${address}: $(cat "${tmp}/check.err")"
+
+# An answer without the result header did not come from the check script, e.g.
+# "File not found." when open_basedir keeps the pool out of /usr/local/lib.
+result="$(sed -n '1,/^\r\{0,1\}$/s/^X-Docker-Php-Check: \([0-9]\)\r\{0,1\}$/\1/p' "${tmp}/check.http")"
+[ -n "$result" ] || fail "unexpected answer from PHP-FPM (open_basedir?):
+$(cat "${tmp}/check.http")"
+
+body "${tmp}/check.http"
+exit "$result"
