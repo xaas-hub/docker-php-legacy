@@ -28,6 +28,7 @@ Thank you for your interest in contributing!
 │   └── smoke.sh                # End-to-end check of a built image, no network needed
 ├── docker-compose.yml          # Local stack: FPM + Mailpit
 ├── .github/
+│   ├── actions-policies/       # Actions policies, applied by setup-repo.sh
 │   ├── rulesets/               # Branch rulesets, applied by setup-repo.sh
 │   ├── scripts/
 │   │   ├── plan.sh             # What ci.yml builds and whether it publishes

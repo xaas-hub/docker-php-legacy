@@ -4,6 +4,9 @@ name: Auto-merge Dependabot PRs
 # GITHUB_TOKEN of a plain pull_request run is read-only, so neither the
 # approval nor the merge would go through. No PR code is checked out here,
 # which is what makes the elevated token safe.
+# GitHub blocks pull_request_target on public repositories unless an Actions
+# policy allows it: .github/actions-policies/ holds the one for this file,
+# applied by setup-repo.sh.
 on:
   pull_request_target:
     types:

@@ -2,8 +2,9 @@
 #
 # Applies to the GitHub repository the settings that do not live in git: the
 # labels the workflows and templates refer to, deletion of merged branches, and
-# the rulesets in .github/rulesets/. Idempotent: run it again after changing
-# any of them.
+# the rulesets in .github/rulesets/ and the Actions policies in
+# .github/actions-policies/. Idempotent: run it again after changing any of
+# them.
 #
 #   .github/scripts/setup-repo.sh [owner/repo]
 #
@@ -17,6 +18,7 @@ set -euo pipefail
 
 repo="${1:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
 rulesets="$(dirname "$0")/../rulesets"
+policies="$(dirname "$0")/../actions-policies"
 
 # Referenced by .github/labeler.yml, .github/dependabot.yml, the stale workflow
 # and the issue templates. Labels missing from the list are left alone.
@@ -50,5 +52,21 @@ for file in "$rulesets"/*.json; do
 	else
 		gh api --method POST "repos/${repo}/rulesets" --input "$file" >/dev/null
 		echo "ruleset created: ${name}"
+	fi
+done
+
+# Actions policies have their own endpoint, not /rulesets. Matched by name like
+# the rulesets; those inherited from the organization are left alone.
+for file in "$policies"/*.json; do
+	[ -e "$file" ] || continue
+	name="$(jq -r .name "$file")"
+	id="$(gh api --paginate "repos/${repo}/actions/policies?has_parents=false" |
+		jq -r --arg name "$name" '.policies[] | select(.name == $name) | .id')"
+	if [ -n "$id" ]; then
+		gh api --method PUT "repos/${repo}/actions/policies/${id}" --input "$file" >/dev/null
+		echo "actions policy updated: ${name}"
+	else
+		gh api --method POST "repos/${repo}/actions/policies" --input "$file" >/dev/null
+		echo "actions policy created: ${name}"
 	fi
 done
