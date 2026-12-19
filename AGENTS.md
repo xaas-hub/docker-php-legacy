@@ -11,10 +11,13 @@ for these branches.
 
 ## Hard rules
 
-- **No PHP code of our own, beyond backports.** PHP comes from the commit
-  pinned in `versions.json`, plus at most one file from `patches/`, the
-  php-src commits listed under `compat`, which `patches/compat/` holds as
-  `git format-patch` output, and the files listed under `backports`.
+- **No PHP code of our own in PHP itself, beyond backports.** PHP comes from
+  the commit pinned in `versions.json`, plus at most one file from
+  `patches/`, the php-src commits listed under `compat`, which
+  `patches/compat/` holds as `git format-patch` output, and the files listed
+  under `backports`. The PHP scripts of the runtime layer, like
+  `rootfs/usr/local/lib/docker-php/check.php`, are not covered here: they
+  follow docker-php, rewritten only as far as PHP 5.6 needs.
 - **A backport is an existing fix carried to an older branch.** The files in
   `patches/backports/` port to a branch Remi Collet's tree has not caught up on
   (5.6) a fix that is in his tree for a newer branch, adapted only where the
