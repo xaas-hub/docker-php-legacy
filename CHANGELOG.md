@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.3](https://github.com/xaas-hub/docker-php-legacy/compare/v0.6.2...v0.6.3) (2026-12-20)
+
+### Bug Fixes
+
+* **check:** fit the listen queue warning to the pm mode ([0240b39](https://github.com/xaas-hub/docker-php-legacy/commit/0240b395c8f96c58facc189aecace3fdddce05f0))
+
 ## [0.6.2](https://github.com/xaas-hub/docker-php-legacy/compare/v0.6.1...v0.6.2) (2026-12-20)
 
 ### Bug Fixes
