@@ -446,12 +446,21 @@ if (!is_array($status) || !isset($status['max children reached'])) {
         $warnings[] = 'FPM started less than an hour ago: its counters are not significant yet.';
     }
     if ($maxChildren !== null) {
-        // The counters say that requests waited, not how many workers would
-        // have served them: raise by half and look again later.
-        if ($reached > 0 || $maxQueue > 0) {
+        // Saturated: every worker was busy at least once. "max children
+        // reached" stays at 0 with pm = static, hence max active too. The
+        // counters say that requests waited, not how many workers would have
+        // served them: raise by half and look again later.
+        $saturated = $reached > 0 || $maxActive >= $maxChildren;
+        if ($saturated) {
             $recMaxChildren = (int) ceil($maxChildren * 1.5);
         } elseif ($maxActive < $maxChildren / 2) {
             $recMaxChildren = max(2, (int) ceil($maxActive * 1.5));
+        }
+        // Requests waited while some workers were still free: FPM was slow
+        // to spawn them, and a higher pm.max_children would not help.
+        if ($maxQueue > 0 && !$saturated) {
+            $warnings[] = "requests waited in the listen queue (max {$maxQueue}) with free workers left (max active {$maxActive} of {$maxChildren}): "
+                . 'raise FPM_POOL_PM__START_SERVERS and FPM_POOL_PM__MIN_SPARE_SERVERS, or set FPM_POOL_PM=static.';
         }
         $suggestions[] = suggestion(
             'pm.max_children',
