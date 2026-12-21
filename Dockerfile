@@ -157,6 +157,8 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # libfcgi-bin: cgi-fcgi for the FPM healthcheck.
 # procps: pkill, to signal Supercronic next to PHP-FPM.
+# rsync: for Composer scripts that copy the WordPress core out of vendor, like
+# the one of wp-spaghetti/wp-boot.
 # subversion: svn, for Composer packages with no dist, like the dev-trunk
 # versions of WordPress plugins, whose only source is the wordpress.org SVN.
 # util-linux: setpriv, to drop privileges without gosu.
@@ -173,6 +175,7 @@ RUN apt-get update \
         ncurses-bin \
         patch \
         procps \
+        rsync \
         subversion \
         tzdata \
         unzip \
