@@ -202,15 +202,22 @@ COPY build/compat/freetype-config /usr/local/bin/
 # igbinary and msgpack come before redis and memcached.
 # intl is left out before 7.4: its sources do not build against the ICU of
 # bookworm (70 and later changed BreakIterator::operator==).
+# redis gets a version constraint from 7.4 on: without one the installer reads
+# PECL's stable.txt, which can lag behind the release pecl downloads, and the
+# answers to the configure prompts no longer match. Before 7.4 the installer
+# pins a version itself, and redis 6.4 does not support those branches.
 # hadolint ignore=SC2086
 RUN core="${PHP_EXTENSIONS_CORE}" \
+    && optional="${PHP_EXTENSIONS_OPTIONAL}" \
     && if php -r 'exit(PHP_VERSION_ID < 70400 ? 0 : 1);'; then \
         core="$(tr ' ' '\n' <<<"$core" | grep -vx intl | paste -sd ' ')"; \
+    else \
+        optional="$(tr ' ' '\n' <<<"$optional" | sed 's/^redis$/redis-^6@stable/' | paste -sd ' ')"; \
     fi \
-    && install-php-extensions ${core} ${PHP_EXTENSIONS_OPTIONAL} \
+    && install-php-extensions ${core} ${optional} \
     && mkdir -p "${PHP_INI_DIR}/available" \
     && for ext in ${PHP_EXTENSIONS_OPTIONAL}; do \
-        ini=("${PHP_INI_DIR}"/conf.d/*-php-ext-"${ext}".ini); \
+        ini=("${PHP_INI_DIR}"/conf.d/*-php-ext-"${ext%%-*}".ini); \
         test -f "${ini[0]}" || { echo "no ini file for ${ext}" >&2; exit 1; }; \
         mv "${ini[0]}" "${PHP_INI_DIR}/available/"; \
     done
