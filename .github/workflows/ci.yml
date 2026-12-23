@@ -10,7 +10,9 @@ on:
     # Fixes to PHP itself arrive through versions.json, hence a release.
     - cron: '17 3 * * *'
     # Weekly: republishes everything, for what the base digest does not show:
-    # Composer, install-php-extensions, PECL releases.
+    # new versions of Composer and install-php-extensions. PECL releases come
+    # along only when one of those, or the base image, changed: otherwise the
+    # extensions layer usually comes from the build cache.
     - cron: '43 4 * * 1'
   workflow_dispatch:
     inputs:
