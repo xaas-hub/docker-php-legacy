@@ -443,8 +443,9 @@ A fix to PHP reaches the images through a commit that moves a pin in
 `versions.json` or updates a file in `patches/`, and the release that
 follows. Every day the Debian base image is checked, and when it moved all
 images are rebuilt from the latest release, tested and republished. Once a
-week everything is rebuilt anyway, for Composer, install-php-extensions and
-the PECL extensions.
+week everything is rebuilt anyway, for Composer and install-php-extensions.
+New PECL releases come along only when one of those two, or the base image,
+changed: otherwise the compiled extensions usually come from the build cache.
 
 ## Contributing
 
